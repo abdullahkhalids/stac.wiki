@@ -58,23 +58,36 @@ circ.append('CX', (0,0,0), (0,0,1))
 circ.append('CX', (0,0,0), (0,0,2))
 ```
 
-Here, the first qubit is the control qubit and the second the target qubit. Lets draw the circuit now.
+Here, the first qubit is the control qubit and the second the target qubit. 
+
+### Virtual vs physical qubits
+In stac, there is a distinction between virtual and physical qubits. What we have seen so far are virtual qubits. Before we can draw or simulate our circuit, we need to specify how each of these virtual qubits are mapped the physical qubits. This is important because there might be constraints on the operations between distant physical qubits.
+
+To start off with, lets just choose a simple linear mapping between the virtual and physical qubits. So we map
+
+* (0, 0, 0) -> 0
+* (0, 0, 1) -> 1
+* (0, 0, 2) -> 2
+* (0, 1, 0) -> 3
+* (0, 1, 1) -> 4
+
+This is accomplished by
 
 ```python
-circ.draw('text')
+circ.map_to_physical_layout('linear')
 ```
 ```
-(0, 0, 0) : 0 ─●──●─
-               │  │ 
-(0, 0, 1) : 1 ─⊕──┼─
-                  │ 
-(0, 0, 2) : 2 ────⊕─
-                    
-(0, 1, 0) : 3 ──────
-                    
-(0, 1, 1) : 4 ──────
-                    
+bidict({(0, 0, 0): 0, (0, 0, 1): 1, (0, 0, 2): 2, (0, 1, 0): 3, (0, 1, 1): 4})
 ```
+
+Lets draw the circuit now.
+
+```python
+circ.draw()
+```
+![circuit diagram](img/img_2023_05_24_15_40_21.png)
+
+
 
 
 
