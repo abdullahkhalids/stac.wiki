@@ -85,7 +85,7 @@ Lets draw the circuit now.
 ```python
 circ.draw()
 ```
-![circuit diagram](img/img_2023_05_24_15_40_21.png)
+![circuit diagram](img/repenc.svg)
 
 
 
