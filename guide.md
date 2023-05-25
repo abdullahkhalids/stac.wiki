@@ -162,7 +162,7 @@ Now, we can draw.
 ```python
 syndcirc.draw()
 ```
-![Remapped](repsyndremap.svg)
+![Remapped](img/repsyndremap.svg)
 
 
 ## Geometric append
@@ -206,5 +206,5 @@ for i in [1, 3]:
 	
 geocirc.draw()
 ```
-![Geometric append](repgeo.svg)
+![Geometric](img/repgeo.svg)
 
