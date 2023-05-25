@@ -40,7 +40,7 @@ circ.register.structure()
 The first line tells us that at level 0, there are two registers. In the second and third line, the 0 and 1 are the indices of the registers, and 3 and 2 are the number of qubits in each of these registers.
 
 ### Address of the qubits
-To address the qubits in our operations, we need to know their address. The structure above allows us to infer the structure of each qubit. The addresses of each of the five qubits are
+To address the qubits in our operations, we need to know their address. The structure above allows us to infer the structure of each qubit. The addresses of each of the five qubits are the following tuples:
 
 * (0, 0, 0)
 * (0, 0, 1)
@@ -48,7 +48,7 @@ To address the qubits in our operations, we need to know their address. The stru
 * (0, 1, 0)
 * (0, 1, 1)
 
-Here, these numbers are in the form (level, register index, qubit index). From the structure, we know that all qubits were at level 0. But the 'd' register has index 0 and 's' register has index 1. Finally the qubits are indexed linearly inside each register.
+Here, these numbers are (level, register index, qubit index). From the structure, we know that all qubits were at level 0. But the 'd' register has index 0 and 's' register has index 1. Finally the qubits are indexed linearly inside each register.
 
 ### The circuit operations
 The encoding circuit can be created in the following way.
@@ -87,7 +87,124 @@ circ.draw()
 ```
 ![circuit diagram](img/repenc.svg)
 
+You can see the mapping of virtual qubits to physical qubits and the operations in the circuit.
+
+Note: it is not necessary to call `map_to_physical_layout` before drawing of simulating the circuit. If you don't, stac will automatically use the linear mapping.
+
+### Adding the syndrome measurements
+Just to complete our example, let us add the syndrome measurements. These are given as
+
+```python
+circ.append('TICK') # just to divide distinct parts of the circuit
+for i in range(2):
+	circ.append('H', (0, 1, i))
+	circ.append('CZ', (0, 1, i), (0, 0, i))
+	circ.append('CZ', (0, 1, i), (0, 0, i+1))
+	circ.append('H', (0, 1, i))
+```
+
+For this simple example, the benefits of this tuple address notation is perhaps not apparent. Once we create circuits for larger codes, we find that we no longer have to play 'index golf' when creating these circuits. 
+
+The encoding + syndrome circuit looks like
+
+```python
+circ.draw()
+```
+![repetition code](img/repencsynd.svg)
 
 
+## An alternate way of laying out the circuit
+Note that in the syndrome circuit, the control gates reach out across two qubits to hit the third. Suppose we are working on a hardware that only allows gates upto distance two away. In this case, we will have to remap the circuit. Lets create a new circuit for illustration purposes.
 
+```python
+syndcirc = stac.Circuit()
+syndcirc.append_register(stac.QubitRegister('d', 0, 3))
+syndcirc.append_register(stac.QubitRegister('s', 0, 2))
+
+for i in range(2):
+    syndcirc.append('H', (0, 1, i))
+    syndcirc.append('CZ', (0, 1, i), (0, 0, i))
+    syndcirc.append('CZ', (0, 1, i), (0, 0, i+1))
+    syndcirc.append('H', (0, 1, i))
+```
+
+Now, let us create a map for this. We will basically reimplement the `map_to_physical_layout` method. First we need to create 5 physical qubits. For this we use
+
+```python
+syndcirc.physical_register.elements = [stac.PhysicalQubit(i, i, []) for i in range(syndcirc.num_qubits)]
+```
+Here the first argument of PhysicalQubit is the index of the qubit and second argument is the coordinate. Here the coordinate is just an int, but it can also be a tuple to represent hardware where the qubits are laid out in a 2D or 3D grid.
+
+Next step is to assign each of these physical qubits to a virtual qubit. At the same time, we store the same assignment in the `layout_map`.
+
+```python
+import bidict
+syndcirc.layout_map = bidict.bidict()
+
+syndcirc.register[(0,0,0)].constituent_register = syndcirc.physical_register.elements[0]
+syndcirc.layout_map[(0,0,0)] = 0
+
+syndcirc.register[(0,1,0)].constituent_register = syndcirc.physical_register.elements[1]
+syndcirc.layout_map[(0,1,0)] = 1
+
+syndcirc.register[(0,0,1)].constituent_register = syndcirc.physical_register.elements[2]
+syndcirc.layout_map[(0,0,1)] = 2
+
+syndcirc.register[(0,1,1)].constituent_register = syndcirc.physical_register.elements[3]
+syndcirc.layout_map[(0,1,1)] = 3
+
+syndcirc.register[(0,0,2)].constituent_register = syndcirc.physical_register.elements[4]
+syndcirc.layout_map[(0,0,2)] = 4
+```
+
+Now, we can draw.
+
+```python
+syndcirc.draw()
+```
+![Remapped](repsyndremap.svg)
+
+
+## Geometric append
+There is one more way of constructing circuits. Once, we have mapped all virtual qubits to physical qubits, we can use the `geo_append` method to address physical qubits directly.
+
+To see this in action, lets recreate the above circuit in this way.
+
+```python
+geocirc = stac.Circuit()
+geocirc.append_register(stac.QubitRegister('d', 0, 3))
+geocirc.append_register(stac.QubitRegister('s', 0, 2))
+
+geocirc.physical_register.elements = [stac.PhysicalQubit(i, i, []) for i in range(syndcirc.num_qubits)]
+
+geocirc.layout_map = bidict.bidict()
+
+geocirc.register[(0,0,0)].constituent_register = geocirc.physical_register.elements[0]
+geocirc.layout_map[(0,0,0)] = 0
+
+geocirc.register[(0,1,0)].constituent_register = geocirc.physical_register.elements[1]
+geocirc.layout_map[(0,1,0)] = 1
+
+geocirc.register[(0,0,1)].constituent_register = geocirc.physical_register.elements[2]
+geocirc.layout_map[(0,0,1)] = 2
+
+geocirc.register[(0,1,1)].constituent_register = geocirc.physical_register.elements[3]
+geocirc.layout_map[(0,1,1)] = 3
+
+geocirc.register[(0,0,2)].constituent_register = geocirc.physical_register.elements[4]
+geocirc.layout_map[(0,0,2)] = 4
+```
+
+Now we can apply the operations.
+
+```python
+for i in [1, 3]:
+    geocirc.geo_append('H', i)
+    geocirc.geo_append('CZ', i, i-1)
+    geocirc.geo_append('CZ', i, i+1)
+    geocirc.geo_append('H', i)
+	
+geocirc.draw()
+```
+![Geometric append](repgeo.svg)
 
